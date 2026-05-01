@@ -20,8 +20,23 @@ usage() {
 
 [[ "${1:-}" == "-h" || "${1:-}" == "--help" ]] && usage
 
+# Load .env
+ENV_FILE="$SCRIPT_DIR/.env"
+if [[ -f "$ENV_FILE" ]]; then
+  set -a; source "$ENV_FILE"; set +a
+else
+  echo "ERROR: .env file not found at $ENV_FILE" >&2
+  echo "Copy .env.example to .env and fill in your values." >&2
+  exit 1
+fi
+
+if [[ -z "${CRAVEN_ADDRESS:-}" || -z "${INGRESS:-}" ]]; then
+  echo "ERROR: CRAVEN_ADDRESS and INGRESS must be set in .env" >&2
+  exit 1
+fi
+
 # Verify required tools
-for cmd in docker kubectl; do
+for cmd in docker kubectl envsubst; do
   if ! command -v "$cmd" &>/dev/null; then
     echo "ERROR: $cmd not found in PATH" >&2
     exit 1
@@ -44,12 +59,12 @@ if [[ "$TAG" != "latest" ]]; then
 fi
 
 echo "==> Applying k8s manifests"
-# Apply in dependency order
+# Apply in dependency order; deployment and ingress are templated with envsubst
 kubectl apply -f "$K8S_DIR/namespace.yaml"
 kubectl apply -f "$K8S_DIR/pvc.yaml"
-kubectl apply -f "$K8S_DIR/deployment.yaml"
+envsubst '${CRAVEN_ADDRESS},${INGRESS}' < "$K8S_DIR/deployment.yaml" | kubectl apply -f -
 kubectl apply -f "$K8S_DIR/service.yaml"
-kubectl apply -f "$K8S_DIR/ingress.yaml"
+envsubst '${INGRESS}' < "$K8S_DIR/ingress.yaml" | kubectl apply -f -
 
 # If a specific tag was given, update the deployment image to use it
 if [[ "$TAG" != "latest" ]]; then

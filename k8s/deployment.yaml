@@ -23,12 +23,11 @@ spec:
             - containerPort: 8080
           env:
             - name: CRAVEN_ADDRESS
-              value: ""  # Set to your address, e.g. "123 Main St"
+              value: "${CRAVEN_ADDRESS}"
             - name: SUBSCRIBERS_DB
               value: "/data/subscribers.db"
-            # Set this to your public URL so unsubscribe links work
             - name: BASE_URL
-              value: "https://trash.example.com"
+              value: "https://${INGRESS}"
             - name: SMTP_HOST
               value: "smtp.gmail.com"
             - name: SMTP_PORT

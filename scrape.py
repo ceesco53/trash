@@ -20,6 +20,9 @@ from __future__ import annotations
 
 import os
 import sys
+
+from dotenv import load_dotenv
+load_dotenv()
 import json
 import math
 import datetime as dt

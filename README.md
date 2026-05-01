@@ -20,6 +20,7 @@ A web app that shows trash and recycling pickup dates for a Craven County, NC ad
 ## Project structure
 
 ```
+.env.example     — Sample environment file (copy to .env and fill in)
 scrape.py        — ArcGIS data fetcher (address → pickup dates + nearest site)
 web.py           — HTTP server (UI, /subscribe, /unsubscribe), scheduler
 notify.py        — Email (SMTP/Gmail) and SMS (Twilio) dispatch
@@ -32,6 +33,21 @@ k8s/             — Kubernetes manifests
 
 ---
 
+## Configuration
+
+All configuration lives in a `.env` file in the project root. Copy the example and fill in your values:
+
+```bash
+cp .env.example .env
+```
+
+The `.env` file is git-ignored and never committed. See `.env.example` for all available variables. At minimum you must set:
+
+- `CRAVEN_ADDRESS` — the street address to look up (e.g. `123 Main St`)
+- `INGRESS` — your public hostname (e.g. `trash.your-domain.com`), used by `deploy.sh` to configure the k8s ingress and `BASE_URL`
+
+---
+
 ## Running locally
 
 ### Prerequisites
@@ -40,7 +56,7 @@ k8s/             — Kubernetes manifests
 - A virtual environment (recommended)
 
 ```bash
-cd /home/john/code/trash
+cp .env.example .env   # then edit .env
 python -m venv .venv
 source .venv/bin/activate
 pip install -r requirements.txt
@@ -52,7 +68,7 @@ pip install -r requirements.txt
 python web.py
 ```
 
-The server starts on `http://localhost:8080`. It fetches live data from the Craven County GIS server on first load (cached for 6 hours). Subscribers are stored in `subscribers.db` in the current directory.
+The server starts on `http://localhost:8080`. It reads `.env` automatically on startup. Subscribers are stored in `subscribers.db` in the current directory.
 
 ### Test the scraper alone
 
@@ -143,15 +159,9 @@ send_sms("+19105559999", "Test message from TrashBot!")
 
 ```bash
 docker build -t trash .
-docker run -p 8080:8080 \
-  -e SMTP_USER="you@gmail.com" \
-  -e SMTP_PASS="xxxx xxxx xxxx xxxx" \
-  -e TWILIO_ACCOUNT_SID="ACxxx" \
-  -e TWILIO_AUTH_TOKEN="xxx" \
-  -e TWILIO_FROM_NUMBER="+19105551234" \
-  -e BASE_URL="http://localhost:8080" \
-  -v "$(pwd)/data:/data" \
+docker run -p 8080:8080 --env-file .env \
   -e SUBSCRIBERS_DB="/data/subscribers.db" \
+  -v "$(pwd)/data:/data" \
   trash
 ```
 
@@ -167,9 +177,18 @@ The `deploy.sh` script builds the image, pushes it to GitHub Container Registry 
 - `kubectl` configured for your cluster
 - Logged in to GHCR: `docker login ghcr.io -u ceesco53`
 
-### Step 1 — Create the Kubernetes secret for notifications
+### Step 1 — Fill in `.env`
 
-This secret holds all sensitive credentials. The deployment reads them via `secretKeyRef`.
+```bash
+cp .env.example .env
+# edit .env — set CRAVEN_ADDRESS, INGRESS, SMTP_*, and TWILIO_* values
+```
+
+`deploy.sh` sources `.env` automatically and uses `envsubst` to inject `CRAVEN_ADDRESS` and `INGRESS` into the manifests before applying them.
+
+### Step 2 — Create the Kubernetes secret for notifications
+
+This secret holds SMTP and Twilio credentials. The deployment reads them via `secretKeyRef`.
 
 ```bash
 kubectl -n trash create secret generic trash-notify \
@@ -180,20 +199,7 @@ kubectl -n trash create secret generic trash-notify \
   --from-literal=twilio_from="+19105551234"
 ```
 
-If the `trash` namespace doesn't exist yet, create it first or let `deploy.sh` do it:
-
-```bash
-kubectl apply -f k8s/namespace.yaml
-```
-
-### Step 2 — Update BASE_URL in the deployment manifest
-
-Edit `k8s/deployment.yaml` and set `BASE_URL` to your public domain so unsubscribe links resolve correctly:
-
-```yaml
-- name: BASE_URL
-  value: "https://trash.your-domain.com"
-```
+If the `trash` namespace doesn't exist yet, `deploy.sh` will create it on the first run.
 
 ### Step 3 — Deploy
 
@@ -232,8 +238,9 @@ kubectl -n trash rollout restart deployment/trash
 | Variable | Default | Description |
 |---|---|---|
 | `CRAVEN_ADDRESS` | _(required)_ | Address to look up in the Craven County GIS, e.g. `123 Main St` |
+| `INGRESS` | _(required for deploy)_ | Public hostname used by `deploy.sh` for the k8s ingress and `BASE_URL` |
 | `SUBSCRIBERS_DB` | `subscribers.db` | Path to the SQLite database file |
-| `BASE_URL` | `http://localhost:8080` | Public URL — used in unsubscribe links |
+| `BASE_URL` | `http://localhost:8080` | Public URL — used in unsubscribe links (set automatically from `INGRESS` in k8s) |
 | `SMTP_HOST` | `smtp.gmail.com` | SMTP server hostname |
 | `SMTP_PORT` | `587` | SMTP server port (STARTTLS) |
 | `SMTP_USER` | _(empty)_ | Gmail address — **required for email** |
