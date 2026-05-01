@@ -28,47 +28,21 @@ spec:
               value: "/data/subscribers.db"
             - name: BASE_URL
               value: "https://${INGRESS}"
-            - name: SMTP_HOST
-              value: "smtp.gmail.com"
-            - name: SMTP_PORT
-              value: "587"
-            # Create the secret with:
-            #   kubectl -n trash create secret generic trash-notify \
-            #     --from-literal=smtp_user=you@gmail.com \
-            #     --from-literal=smtp_pass=YOUR_APP_PASSWORD \
-            #     --from-literal=twilio_sid=ACxxxxx \
-            #     --from-literal=twilio_token=xxxxx \
-            #     --from-literal=twilio_from=+19105551234
-            - name: SMTP_USER
-              valueFrom:
-                secretKeyRef:
-                  name: trash-notify
-                  key: smtp_user
-                  optional: true
-            - name: SMTP_PASS
-              valueFrom:
-                secretKeyRef:
-                  name: trash-notify
-                  key: smtp_pass
-                  optional: true
             - name: TWILIO_ACCOUNT_SID
               valueFrom:
                 secretKeyRef:
                   name: trash-notify
                   key: twilio_sid
-                  optional: true
             - name: TWILIO_AUTH_TOKEN
               valueFrom:
                 secretKeyRef:
                   name: trash-notify
                   key: twilio_token
-                  optional: true
             - name: TWILIO_FROM_NUMBER
               valueFrom:
                 secretKeyRef:
                   name: trash-notify
                   key: twilio_from
-                  optional: true
           volumeMounts:
             - name: data
               mountPath: /data

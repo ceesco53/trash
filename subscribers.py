@@ -32,12 +32,12 @@ def init_db() -> None:
         """)
 
 
-def add_subscriber(email: Optional[str], phone: Optional[str]) -> str:
+def add_subscriber(phone: Optional[str]) -> str:
     token = secrets.token_urlsafe(24)
     with _conn() as conn:
         conn.execute(
             "INSERT INTO subscribers (email, phone, token) VALUES (?, ?, ?)",
-            (email or None, phone or None, token),
+            (None, phone or None, token),
         )
     return token
 

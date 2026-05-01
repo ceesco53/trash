@@ -111,7 +111,8 @@ def _send_monday_recycling() -> None:
         f"Put your bins out the night before!"
     )
     for sub in subscribers.get_all():
-        notify.dispatch(sub["email"], sub["phone"], sub["token"], subject, body)
+        if sub["phone"]:
+            notify.dispatch(sub["phone"], sub["token"], subject, body)
 
 
 def _send_wednesday_trash() -> None:
@@ -127,7 +128,8 @@ def _send_wednesday_trash() -> None:
         f"Don't forget to put your bins out!"
     )
     for sub in subscribers.get_all():
-        notify.dispatch(sub["email"], sub["phone"], sub["token"], subject, body)
+        if sub["phone"]:
+            notify.dispatch(sub["phone"], sub["token"], subject, body)
 
 
 # --- HTML helpers ---
@@ -137,25 +139,22 @@ _SUBSCRIBE_SECTION = """
   <h2>&#128276; Get Reminders</h2>
   <p>Receive a recycling update every <strong>Monday at 10&nbsp;AM</strong>
      and a trash reminder every <strong>Wednesday at 2&nbsp;PM</strong> EST
-     — by email or text.</p>
+     by text message.</p>
   <form class="subscribe-form" method="post" action="/subscribe" id="sub-form">
     <div class="field-row">
-      <input type="email" name="email" id="sub-email"
-             placeholder="your@email.com" autocomplete="email">
       <input type="tel" name="phone" id="sub-phone"
              placeholder="(910) 555-1234" autocomplete="tel">
     </div>
     <button type="submit">Subscribe</button>
-    <p class="form-note">Enter at least one. Unsubscribe anytime via the link in each message.</p>
+    <p class="form-note">US numbers only. Unsubscribe anytime via the link in each message.</p>
   </form>
 </section>
 <script>
   document.getElementById('sub-form').addEventListener('submit', function(e) {
-    var email = document.getElementById('sub-email').value.trim();
     var phone = document.getElementById('sub-phone').value.trim();
-    if (!email && !phone) {
+    if (!phone) {
       e.preventDefault();
-      alert('Please enter at least an email address or a phone number.');
+      alert('Please enter a phone number.');
     }
   });
 </script>"""
@@ -399,20 +398,17 @@ class Handler(BaseHTTPRequestHandler):
         raw = self.rfile.read(length).decode()
         params = urllib.parse.parse_qs(raw)
 
-        email_raw = (params.get("email") or [""])[0].strip()
         phone_raw = (params.get("phone") or [""])[0].strip()
-
-        email = email_raw if "@" in email_raw else ""
         phone = normalize_phone(phone_raw) if phone_raw else ""
 
-        if not email and not phone:
+        if not phone_raw:
             body = """
   <div class="result-card">
     <h2>&#9888; Missing info</h2>
-    <p>Please enter a valid email address or phone number.</p>
+    <p>Please enter a phone number.</p>
     <p><a href="/">&#8592; Try again</a></p>
   </div>"""
-        elif phone_raw and not phone:
+        elif not phone:
             body = """
   <div class="result-card">
     <h2>&#9888; Invalid phone number</h2>
@@ -420,17 +416,12 @@ class Handler(BaseHTTPRequestHandler):
     <p><a href="/">&#8592; Try again</a></p>
   </div>"""
         else:
-            token = subscribers.add_subscriber(email or None, phone or None)
-            channels = []
-            if email:
-                channels.append(f"<strong>{email}</strong>")
-            if phone:
-                channels.append(f"<strong>{phone}</strong>")
-            channels_str = " and ".join(channels)
+            subscribers.add_subscriber(phone)
+            notify.send_welcome(phone)
             body = f"""
   <div class="result-card">
     <h2>&#127881; You're subscribed!</h2>
-    <p>Reminders will be sent to {channels_str}.</p>
+    <p>Reminders will be sent to <strong>{phone}</strong>.</p>
     <p>Recycling updates arrive <strong>Monday at 10&nbsp;AM</strong> and
        trash reminders on <strong>Wednesday at 2&nbsp;PM</strong>&nbsp;EST.</p>
     <p><a href="/">&#8592; Back to schedule</a></p>

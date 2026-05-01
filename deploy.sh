@@ -30,8 +30,13 @@ else
   exit 1
 fi
 
-if [[ -z "${CRAVEN_ADDRESS:-}" || -z "${INGRESS:-}" ]]; then
-  echo "ERROR: CRAVEN_ADDRESS and INGRESS must be set in .env" >&2
+required_vars=(CRAVEN_ADDRESS INGRESS TWILIO_ACCOUNT_SID TWILIO_AUTH_TOKEN TWILIO_FROM_NUMBER)
+missing=()
+for v in "${required_vars[@]}"; do
+  [[ -z "${!v:-}" ]] && missing+=("$v")
+done
+if [[ ${#missing[@]} -gt 0 ]]; then
+  echo "ERROR: missing required .env vars: ${missing[*]}" >&2
   exit 1
 fi
 
@@ -59,8 +64,15 @@ if [[ "$TAG" != "latest" ]]; then
 fi
 
 echo "==> Applying k8s manifests"
-# Apply in dependency order; deployment and ingress are templated with envsubst
 kubectl apply -f "$K8S_DIR/namespace.yaml"
+
+echo "==> Upserting secret trash-notify"
+kubectl -n "$NAMESPACE" create secret generic trash-notify \
+  --from-literal=twilio_sid="$TWILIO_ACCOUNT_SID" \
+  --from-literal=twilio_token="$TWILIO_AUTH_TOKEN" \
+  --from-literal=twilio_from="$TWILIO_FROM_NUMBER" \
+  --dry-run=client -o yaml | kubectl apply -f -
+
 kubectl apply -f "$K8S_DIR/pvc.yaml"
 envsubst '${CRAVEN_ADDRESS},${INGRESS}' < "$K8S_DIR/deployment.yaml" | kubectl apply -f -
 kubectl apply -f "$K8S_DIR/service.yaml"
