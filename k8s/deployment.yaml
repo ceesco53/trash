@@ -23,7 +23,7 @@ spec:
             - containerPort: 8080
           env:
             - name: CRAVEN_ADDRESS
-              value: ""
+              value: ""  # Set to your address, e.g. "123 Main St"
             - name: SUBSCRIBERS_DB
               value: "/data/subscribers.db"
             # Set this to your public URL so unsubscribe links work

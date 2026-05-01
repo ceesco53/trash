@@ -1,11 +1,10 @@
 #!/usr/bin/env python3
 """
 Craven County Solid Waste notifier (Craven County, NC)
-- Finds address point for "" using ArcGIS MapServer Find (layer 1)
+- Finds address point using ArcGIS MapServer Find (layer 1)
 - Gets trash pickup weekday from layer 2 polygon (field: Day) and computes next date
 - Gets recycling next pickup date from layer 3 polygon (fields: NextService/1/2) with fallback to C_Day weekday
 - Finds nearest convenience center from layer 0 points
-- Sends summary to Discord webhook
 
 Backed by ArcGIS REST MapServer:
 https://gis.cravencountync.gov/arcgis/rest/services/Solid_Waste/Solid_Waste/MapServer
@@ -34,9 +33,8 @@ MAPSERVER = "https://gis.cravencountync.gov/arcgis/rest/services/Solid_Waste/Sol
 SR_WKID = 2264  # Native SR for this MapServer (NC State Plane feet)
 
 ADDRESS = os.getenv("CRAVEN_ADDRESS", "")
-DISCORD_WEBHOOK = os.getenv("DISCORD_WEBHOOK", "0") == 1
-# --- Output control ---
-POST_TO_WEBHOOK = os.getenv("TRASH_POST_WEBHOOK", "0") == "1"
+if not ADDRESS:
+    raise RuntimeError("CRAVEN_ADDRESS environment variable is required")
 
 TIMEOUT = 25
 
@@ -50,11 +48,6 @@ def arcgis_get(url: str, params: Dict[str, Any]) -> Dict[str, Any]:
     if "error" in data:
         raise RuntimeError(f"ArcGIS error: {data['error']}")
     return data
-
-
-def send_discord(webhook: str, content: str) -> None:
-    r = requests.post(webhook, json={"content": content}, timeout=TIMEOUT)
-    r.raise_for_status()
 
 
 def feet_to_miles(feet: float) -> float:
@@ -373,9 +366,6 @@ def main() -> int:
         f"{extra}"
     )
 
-    if POST_TO_WEBHOOK:
-        send_discord(DISCORD_WEBHOOK, msg)
-
     print(msg)
     return 0
 
@@ -384,12 +374,6 @@ if __name__ == "__main__":
     try:
         raise SystemExit(main())
     except Exception as e:
-        err = f"Solid waste script failed: {e}"
-        print(err, file=sys.stderr)
-        if POST_TO_WEBHOOK:
-            try:
-                send_discord(DISCORD_WEBHOOK, f"⚠️ {err}")
-            except Exception:
-                pass
+        print(f"Solid waste script failed: {e}", file=sys.stderr)
         raise
 

@@ -231,7 +231,7 @@ kubectl -n trash rollout restart deployment/trash
 
 | Variable | Default | Description |
 |---|---|---|
-| `CRAVEN_ADDRESS` | `` | Address to look up in the Craven County GIS |
+| `CRAVEN_ADDRESS` | _(required)_ | Address to look up in the Craven County GIS, e.g. `123 Main St` |
 | `SUBSCRIBERS_DB` | `subscribers.db` | Path to the SQLite database file |
 | `BASE_URL` | `http://localhost:8080` | Public URL — used in unsubscribe links |
 | `SMTP_HOST` | `smtp.gmail.com` | SMTP server hostname |
