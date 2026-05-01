@@ -1,0 +1,98 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: trash
+  namespace: trash
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: trash
+  template:
+    metadata:
+      labels:
+        app: trash
+    spec:
+      imagePullSecrets:
+        - name: ghcr-secret
+      containers:
+        - name: trash
+          image: ghcr.io/ceesco53/trash:latest
+          imagePullPolicy: Always
+          ports:
+            - containerPort: 8080
+          env:
+            - name: CRAVEN_ADDRESS
+              value: ""
+            - name: SUBSCRIBERS_DB
+              value: "/data/subscribers.db"
+            # Set this to your public URL so unsubscribe links work
+            - name: BASE_URL
+              value: "https://trash.example.com"
+            - name: SMTP_HOST
+              value: "smtp.gmail.com"
+            - name: SMTP_PORT
+              value: "587"
+            # Create the secret with:
+            #   kubectl -n trash create secret generic trash-notify \
+            #     --from-literal=smtp_user=you@gmail.com \
+            #     --from-literal=smtp_pass=YOUR_APP_PASSWORD \
+            #     --from-literal=twilio_sid=ACxxxxx \
+            #     --from-literal=twilio_token=xxxxx \
+            #     --from-literal=twilio_from=+19105551234
+            - name: SMTP_USER
+              valueFrom:
+                secretKeyRef:
+                  name: trash-notify
+                  key: smtp_user
+                  optional: true
+            - name: SMTP_PASS
+              valueFrom:
+                secretKeyRef:
+                  name: trash-notify
+                  key: smtp_pass
+                  optional: true
+            - name: TWILIO_ACCOUNT_SID
+              valueFrom:
+                secretKeyRef:
+                  name: trash-notify
+                  key: twilio_sid
+                  optional: true
+            - name: TWILIO_AUTH_TOKEN
+              valueFrom:
+                secretKeyRef:
+                  name: trash-notify
+                  key: twilio_token
+                  optional: true
+            - name: TWILIO_FROM_NUMBER
+              valueFrom:
+                secretKeyRef:
+                  name: trash-notify
+                  key: twilio_from
+                  optional: true
+          volumeMounts:
+            - name: data
+              mountPath: /data
+          resources:
+            requests:
+              cpu: 50m
+              memory: 64Mi
+            limits:
+              cpu: 200m
+              memory: 256Mi
+          livenessProbe:
+            httpGet:
+              path: /health
+              port: 8080
+            initialDelaySeconds: 10
+            periodSeconds: 30
+          readinessProbe:
+            httpGet:
+              path: /health
+              port: 8080
+            initialDelaySeconds: 5
+            periodSeconds: 10
+      volumes:
+        - name: data
+          persistentVolumeClaim:
+            claimName: trash-data

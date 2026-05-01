@@ -1,0 +1,11 @@
+apiVersion: v1
+kind: Service
+metadata:
+  name: trash
+  namespace: trash
+spec:
+  selector:
+    app: trash
+  ports:
+    - port: 80
+      targetPort: 8080
